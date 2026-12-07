@@ -399,17 +399,22 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     show2("#ovRep");
   }, lib2 = function(src, name) {
     var _a;
-    return (_a = libs[name]) != null ? _a : libs[name] = new Promise((res, rej) => {
-      if (window[name]) return res(window[name]);
+    const file = src.split("/").pop();
+    const CDN = { docx: ["https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js", "https://unpkg.com/docx@8.5.0/build/index.umd.js"], ExcelJS: ["https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js", "https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"], heic2any: ["https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js", "https://unpkg.com/heic2any@0.0.4/dist/heic2any.min.js"] };
+    const list = [src, file].concat(CDN[name] || []);
+    const one = (u) => new Promise((res, rej) => {
       const s = document.createElement("script");
-      s.src = src;
-      s.onload = () => window[name] ? res(window[name]) : rej();
-      s.onerror = () => {
-        delete libs[name];
-        rej();
-      };
+      s.src = u;
+      s.onload = () => window[name] ? res(window[name]) : rej(new Error("x"));
+      s.onerror = () => { s.remove(); rej(new Error("x")); };
       document.head.append(s);
     });
+    return (_a = libs[name]) != null ? _a : libs[name] = (async () => {
+      if (window[name]) return window[name];
+      for (const u of list) { try { return await one(u); } catch (e) {} }
+      delete libs[name];
+      throw new Error("sem internet");
+    })();
   }, fail2 = function(m) {
     const L = $("#list");
     const d = document.createElement("div");
@@ -863,7 +868,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       await fn();
     } catch (e) {
       console.error(e);
-      toast2("Sem internet para carregar o gerador, ou erro ao gerar. Tente de novo.");
+      toast2(e && e.message === "sem internet" ? "Não consegui carregar o gerador de Word/Excel. Confira a internet e se a pasta lib foi enviada ao GitHub." : "Erro ao gerar o arquivo: " + (e && e.message || e));
     } finally {
       btn.classList.remove("busy");
       lb.textContent = t;
