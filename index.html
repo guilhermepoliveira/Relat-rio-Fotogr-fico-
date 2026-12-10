@@ -119,6 +119,14 @@ input:focus{border-color:var(--yel)}
 .busy{opacity:.6;pointer-events:none}
 .prog{height:6px;border-radius:3px;background:var(--line);overflow:hidden}.prog div{height:100%;background:var(--yel);width:0}
 @media(max-width:440px){.hero{grid-template-columns:1fr}}
+.shr{gap:12px}
+.shn{margin:0;font-size:14px;font-weight:600;overflow-wrap:anywhere;opacity:.8}
+.shb{display:flex;align-items:center;gap:14px;width:100%;min-height:74px;text-align:left;border-radius:14px;padding:12px 16px;border:1.5px solid rgba(128,128,128,.4);background:transparent;color:inherit;font:inherit;cursor:pointer}
+.shb .ic{flex:none;width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;background:rgba(128,128,128,.18)}
+.shb b{display:block;font-size:17px}
+.shb small{display:block;font-size:13px;font-weight:500;line-height:1.35;opacity:.85}
+.shb.go{background:#1fa855;border-color:#1fa855;color:#fff}
+.shb.go .ic{background:rgba(255,255,255,.24)}
 </style>
 </head>
 <body>
@@ -233,6 +241,7 @@ input:focus{border-color:var(--yel)}
   <div class="sh g"><h2>Exportar relatório</h2><button type="button" class="ghost" data-close>Fechar</button></div>
   <div class="body g">
     <div class="exp">
+      <button id="xPdf"><i style="background:#c62828">PDF</i><div><b>PDF – enviar no WhatsApp ou e-mail</b><span>Abre direto a tela de compartilhar: WhatsApp, WhatsApp Business, e-mail</span></div></button>
       <button id="xDocx"><i style="background:#2b579a">WORD</i><div><b>Relatório em Word (.docx)</b><span>A4, tabela de dados e tabela de fotos separadas por endereço</span></div></button>
       <button id="xXlsx"><i style="background:#217346">EXCEL</i><div><b>Relatório em Excel (.xlsx)</b><span>Mesma diagramação com fotos + aba de resumo com totais</span></div></button>
       <button id="xBak"><i style="background:#5d6368">CÓPIA</i><div><b>Cópia de segurança (.json)</b><span id="lastBak">Guarda todos os perfis, medições e fotos</span></div></button>
@@ -240,6 +249,17 @@ input:focus{border-color:var(--yel)}
       <div class="prog" id="prog" hidden><div></div></div>
     </div>
     <p class="note">Tudo fica salvo neste aparelho e só você vê. Para passar para outro celular, faça a cópia e importe lá.</p>
+  </div>
+</div></div>
+
+<div class="ov" id="ovShare" hidden><div class="sheet">
+  <div class="sh g"><h2>Arquivo pronto</h2><button type="button" class="ghost" data-close>Fechar</button></div>
+  <div class="body g shr">
+    <p class="shn" id="shName"></p>
+    <button type="button" class="shb go" id="shGo"><span class="ic">➦</span><span><b>Compartilhar</b><small>WhatsApp, WhatsApp Business, e-mail, Drive…</small></span></button>
+    <button type="button" class="shb go" id="shPdf"><span class="ic">PDF</span><span><b>Enviar em PDF</b><small>O celular não envia Word/Excel direto do navegador. Em PDF vai direto para WhatsApp, WhatsApp Business e e-mail.</small></span></button>
+    <button type="button" class="shb" id="shSave"><span class="ic">↓</span><span><b>Salvar no celular</b><small>Vai para a pasta Downloads.</small></span></button>
+    <p class="shn" id="shTip">Para mandar o Word/Excel: salve no celular e, no WhatsApp, toque em 📎 › Documento e escolha o arquivo. No e-mail, use “Anexar arquivo”.</p>
   </div>
 </div></div>
 
@@ -400,7 +420,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
   }, lib2 = function(src, name) {
     var _a;
     const file = src.split("/").pop();
-    const CDN = { docx: ["https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js", "https://unpkg.com/docx@8.5.0/build/index.umd.js"], ExcelJS: ["https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js", "https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"], heic2any: ["https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js", "https://unpkg.com/heic2any@0.0.4/dist/heic2any.min.js"] };
+    const CDN = { docx: ["https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js", "https://unpkg.com/docx@8.5.0/build/index.umd.js"], ExcelJS: ["https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js", "https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"], jspdf: ["https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js", "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"], heic2any: ["https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js", "https://unpkg.com/heic2any@0.0.4/dist/heic2any.min.js"] };
     const list = [src, file].concat(CDN[name] || []);
     const one = (u) => new Promise((res, rej) => {
       const s = document.createElement("script");
@@ -886,6 +906,198 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     return v;
   };
   const obraTxt = () => `OBRA ${prof.obra || prof.nome}${prof.cliente ? " – " + prof.cliente : ""}`;
+  let lastOut = null;
+  const mimeOf = (n) => /\.pdf$/i.test(n) ? "application/pdf" : /\.docx$/i.test(n) ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : /\.xlsx$/i.test(n) ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : /\.json$/i.test(n) ? "application/json" : "application/octet-stream";
+  function canShareFile(f) {
+    try {
+      return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [f] }));
+    } catch (e) {
+      return false;
+    }
+  }
+  async function shareOut() {
+    const o = lastOut;
+    if (!o) return false;
+    try {
+      await navigator.share({ files: [o.file], title: o.title, text: o.text });
+      toast2("Pronto! Arquivo enviado.");
+      return true;
+    } catch (e) {
+      if (e && e.name === "AbortError") return false;
+      throw e;
+    }
+  }
+  async function downloadOut() {
+    const o = lastOut;
+    if (!o) return false;
+    let d = null;
+    try {
+      d = window.claude && window.claude.use ? await window.claude.use("downloads") : null;
+    } catch (e) {
+    }
+    if (d) {
+      try {
+        await d.save({ filename: o.name, data: o.blob });
+        toast2("Arquivo salvo: " + o.name);
+        return true;
+      } catch (e) {
+        toast2(e && e.code === "declined" ? "Download cancelado" : "Não foi possível salvar o arquivo");
+        return false;
+      }
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(o.blob);
+    a.download = o.name;
+    document.body.append(a);
+    a.click();
+    setTimeout(() => {
+      URL.revokeObjectURL(a.href);
+      a.remove();
+    }, 8e3);
+    toast2("Salvo em Downloads: " + o.name, 4500);
+    return true;
+  }
+  async function deliver(name, blob, text) {
+    const file = new File([blob], name, { type: mimeOf(name) });
+    lastOut = { file, blob, name, text: text || "", title: name.replace(/\.\w+$/, "").replace(/_/g, " ") };
+    const ok = canShareFile(file), isPdf = /\.pdf$/i.test(name);
+    $("#shName").textContent = name;
+    $("#shGo").hidden = !ok;
+    $("#shPdf").hidden = ok || isPdf;
+    $("#shTip").hidden = ok || !navigator.share || isPdf;
+    hide2("#ovExp");
+    show2("#ovShare");
+    if (ok) {
+      try {
+        await shareOut();
+      } catch (e) {
+      }
+    } else if (!navigator.share) {
+      await downloadOut();
+    }
+    return true;
+  }
+  $("#shGo").addEventListener("click", () => shareOut().catch(() => toast2("Não foi possível abrir o compartilhamento. Use “Salvar no celular”.", 5e3)));
+  $("#shSave").addEventListener("click", () => downloadOut());
+  $("#shPdf").addEventListener("click", () => {
+    hide2("#ovShare");
+    show2("#ovExp");
+    $("#xPdf").click();
+  });
+  async function jsPDFlib() {
+    const m = await lib2("lib/jspdf.umd.min.js", "jspdf");
+    return m.jsPDF;
+  }
+  async function makePdf() {
+    const J = await jsPDFlib();
+    const doc = new J({ unit: "mm", format: "a4", compress: true });
+    const M = 15, W = 180, BOT = 280;
+    let y = M;
+    const area = prof.area !== false, C = cols(area), tw = C.reduce((a, c) => a + c[1], 0), cw = C.map((c) => c[1] * W / tw);
+    const newPage = () => {
+      doc.addPage();
+      y = M;
+    };
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(14);
+    doc.text(`RELATÓRIO FOTOGRÁFICO – MEDIÇÃO ${cur.medicao}`, 105, y + 5, { align: "center" });
+    y += 13;
+    doc.setFontSize(10.5);
+    doc.text(obraTxt(), M, y);
+    doc.text(periodo(cur), M + W, y, { align: "right" });
+    y += 6;
+    const rowH = 6.5, pw = W / 3, ih = (pw - 3) * 3 / 4, phH = ih + 3;
+    doc.setLineWidth(0.2);
+    doc.setDrawColor(107, 119, 133);
+    const cellRow = (vals, bold) => {
+      let x = M;
+      doc.setFont("helvetica", bold ? "bold" : "normal");
+      doc.setFontSize(bold ? 7.5 : 8.5);
+      vals.forEach((v, i) => {
+        if (bold) {
+          doc.setFillColor(213, 220, 228);
+          doc.rect(x, y, cw[i], rowH, "FD");
+        } else doc.rect(x, y, cw[i], rowH);
+        const t = doc.splitTextToSize(String(v == null ? "" : v), cw[i] - 2)[0] || "";
+        doc.text(t, x + cw[i] / 2, y + rowH / 2 + 1.1, { align: "center" });
+        x += cw[i];
+      });
+      y += rowH;
+    };
+    let tot = 0;
+    for (const e of entries) {
+      const imgs = [];
+      for (const p of e.photos) {
+        const b = await photoBytes(p);
+        if (b) imgs.push(b);
+      }
+      const need = rowH * (1 + e.trechos.length) + (imgs.length ? 3 + phH * Math.ceil(imgs.length / 3) : 0);
+      if (y + Math.min(need, BOT - M) > BOT) newPage();
+      cellRow(C.map((c) => c[0]), true);
+      for (const t of e.trechos) {
+        tot += num(t.c) * num(t.l);
+        if (y + rowH > BOT) newPage();
+        cellRow(rowVals(e, t, area), false);
+      }
+      if (imgs.length) {
+        y += 3;
+        for (let i = 0; i < imgs.length; i += 3) {
+          if (y + phH > BOT) newPage();
+          const n = Math.min(3, imgs.length - i), x0 = M + (W - pw * n) / 2;
+          for (let k = 0; k < n; k++) {
+            const x = x0 + k * pw;
+            doc.rect(x, y, pw, phH);
+            doc.addImage(imgs[i + k], "JPEG", x + 1.5, y + 1.5, pw - 3, ih);
+          }
+          y += phH;
+        }
+      }
+      y += 8;
+    }
+    if (area) {
+      if (y + 8 > BOT) newPage();
+      const w2 = W * 2400 / 10206;
+      doc.setFillColor(213, 220, 228);
+      doc.rect(M, y, W - w2, 8, "FD");
+      doc.rect(M + W - w2, y, w2, 8, "FD");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(9.5);
+      doc.text(`TOTAL DA MEDIÇÃO ${cur.medicao} – ${entries.length} ${entries.length === 1 ? "endereço" : "endereços"}`, M + (W - w2) / 2, y + 5.3, { align: "center" });
+      doc.text(f2(tot) + " m²", M + W - w2 / 2, y + 5.3, { align: "center" });
+      y += 8;
+    }
+    if (prof.resp) {
+      if (y + 40 > BOT) newPage();
+      y += 25;
+      doc.setLineWidth(0.3);
+      doc.line(65, y, 145, y);
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(10);
+      doc.text(prof.resp, 105, y + 5, { align: "center" });
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.setTextColor(85, 85, 85);
+      doc.text("Responsável técnico", 105, y + 10, { align: "center" });
+    }
+    const np = doc.getNumberOfPages();
+    for (let i = 1; i <= np; i++) {
+      doc.setPage(i);
+      doc.setTextColor(119, 119, 119);
+      if (prof.empresa) {
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(8.5);
+        doc.text(prof.empresa, M + W, 9, { align: "right" });
+      }
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.text(`Obra ${prof.obra || prof.nome} · Medição ${cur.medicao} · Página ${i} de ${np}`, 105, 290, { align: "center" });
+    }
+    return doc.output("blob");
+  }
+  const shareTxt = () => `Relatório fotográfico – ${obraTxt()} – Medição ${cur.medicao} (${periodo(cur)})`;
+  $("#xPdf").onclick = (ev) => withBusy(ev.currentTarget, async () => {
+    await deliver(fname("pdf"), await makePdf(), shareTxt());
+  });
   $("#xDocx").onclick = (ev) => withBusy(ev.currentTarget, async () => {
     const D = await lib2("lib/docx.umd.js", "docx");
     const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, ImageRun, BorderStyle, ShadingType, VerticalAlign, Footer, Header, PageNumber, HeightRule } = D;
@@ -939,7 +1151,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
       footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ font: F, size: 16, color: "777777", children: [`Obra ${prof.obra || prof.nome} · Medição ${cur.medicao} · Página `, PageNumber.CURRENT, " de ", PageNumber.TOTAL_PAGES] })] })] }) },
       children: body
     }] });
-    await saveFile(fname("docx"), await Packer.toBlob(doc));
+    await deliver(fname("docx"), await Packer.toBlob(doc), shareTxt());
   });
   $("#xXlsx").onclick = (ev) => withBusy(ev.currentTarget, async () => {
     const EX = await lib2("lib/exceljs.min.js", "ExcelJS");
@@ -1059,7 +1271,7 @@ var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
     for (let i = 2; i <= n + 1; i++) ["F", "G", "H"].forEach((k) => rs.getCell(k + i).numFmt = "#,##0.00");
     rs.autoFilter = `A1:H${n}`;
     const buf = await wb.xlsx.writeBuffer();
-    await saveFile(fname("xlsx"), new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+    await deliver(fname("xlsx"), new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), shareTxt());
   });
   const b64 = (b) => new Promise((res) => {
     const r = new FileReader();
